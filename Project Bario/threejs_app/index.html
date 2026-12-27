@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BarioConnect — Three.js 3D Digital Twin &amp; Command Center</title>
+  <style>
+    :root, :root[data-theme="dark"] {
+      color-scheme: dark;
+      --hud-bg: rgba(9, 16, 29, 0.84);
+      --hud-bg-strong: rgba(11, 20, 36, 0.94);
+      --hud-border: rgba(148, 163, 184, 0.22);
+      --fg: #f1f5f9;
+      --fg-muted: #94a3b8;
+      --bg-ctrl: rgba(30, 41, 59, 0.85);
+      --bg-ctrl-hover: rgba(51, 65, 85, 0.92);
+      --primary: #10b981;
+      --primary-fg: #022c22;
+      --primary-soft: rgba(16, 185, 129, 0.16);
+      --primary-border: rgba(16, 185, 129, 0.45);
+      --amber: #fbbf24;
+      --amber-soft: rgba(245, 158, 11, 0.16);
+      --amber-border: rgba(245, 158, 11, 0.45);
+      --red: #fca5a5;
+      --red-soft: rgba(239, 68, 68, 0.16);
+      --red-border: rgba(239, 68, 68, 0.48);
+      --sky: #7dd3fc;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.42);
+    }
+    :root[data-theme="light"] {
+      color-scheme: light;
+      --hud-bg: rgba(255, 255, 255, 0.88);
+      --hud-bg-strong: rgba(248, 250, 252, 0.96);
+      --hud-border: rgba(100, 116, 139, 0.30);
+      --fg: #0f172a;
+      --fg-muted: #475569;
+      --bg-ctrl: rgba(241, 245, 249, 0.92);
+      --bg-ctrl-hover: rgba(226, 232, 240, 0.96);
+      --primary: #0f766e;
+      --primary-fg: #ffffff;
+      --primary-soft: rgba(15, 118, 110, 0.12);
+      --primary-border: rgba(15, 118, 110, 0.40);
+      --amber: #b45309;
+      --amber-soft: rgba(245, 158, 11, 0.14);
+      --amber-border: rgba(217, 119, 6, 0.44);
+      --red: #b91c1c;
+      --red-soft: rgba(239, 68, 68, 0.12);
+      --red-border: rgba(220, 38, 38, 0.42);
+      --sky: #0369a1;
+      --shadow: 0 10px 26px rgba(15, 23, 42, 0.16);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #070d17;
+      color: var(--fg);
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+      -webkit-font-smoothing: antialiased;
+    }
+    code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    button, input, select { font-family: inherit; color: inherit; }
+    button { cursor: pointer; }
+    .hidden { display: none !important; }
+
+    #canvas-wrap { position: fixed; inset: 0; width: 100vw; height: 100vh; }
+
+    /* Top Floating Command Bar */
+    .topbar {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 8px 12px;
+      border-radius: 12px;
+      background: var(--hud-bg);
+      border: 1px solid var(--hud-border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: var(--shadow);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+    .logo {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #0f766e, #10b981);
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .brand h1 { font-size: 13.5px; font-weight: 700; letter-spacing: -0.015em; line-height: 1.2; }
+    .brand-sub { font-size: 10.5px; color: var(--fg-muted); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 1.5px 7px;
+      border-radius: 999px;
+      border: 1px solid var(--hud-border);
+      background: var(--bg-ctrl);
+      color: var(--fg-muted);
+      white-space: nowrap;
+    }
+    .pill-emerald { border-color: var(--primary-border); background: var(--primary-soft); color: var(--primary); }
+    .pill-amber { border-color: var(--amber-border); background: var(--amber-soft); color: var(--amber); }
+    .pill-red { border-color: var(--red-border); background: var(--red-soft); color: var(--red); }
+
+    .cam-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      overflow-x: auto;
+      scrollbar-width: thin;
+      flex: 1;
+      justify-content: center;
+    }
+    .ctrl-btn {
+      border: 1px solid var(--hud-border);
+      background: var(--bg-ctrl);
+      color: var(--fg);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 9px;
+      border-radius: 7px;
+      white-space: nowrap;
+      transition: all 0.14s ease;
+    }
+    .ctrl-btn:hover { border-color: var(--primary); background: var(--bg-ctrl-hover); }
+    .ctrl-btn.is-active { background: var(--primary); border-color: var(--primary); color: var(--primary-fg); }
+
+    .topbar-right { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .ctrl-select {
+      border: 1px solid var(--hud-border);
+      background: var(--bg-ctrl);
+      color: var(--fg);
+      font-size: 11px;
+      padding: 5px 8px;
+      border-radius: 7px;
+      outline: none;
+    }
+    .ctrl-select:focus { border-color: var(--primary); }
+
+    /* Left Glassmorphic Control Drawer */
+    .drawer-left {
+      position: fixed;
+      top: 72px;
+      left: 10px;
+      z-index: 20;
+      width: 286px;
+      max-height: calc(100vh - 146px);
+      overflow-y: auto;
+      scrollbar-width: thin;
+      padding: 12px 13px;
+      border-radius: 12px;
+      background: var(--hud-bg);
+      border: 1px solid var(--hud-border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: var(--shadow);
+      font-size: 11.5px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+    .section-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--fg-muted);
+      margin-bottom: 5px;
+    }
+    .slider-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+    input[type="range"] { width: 100%; accent-color: var(--primary); cursor: pointer; }
+
+    .switch-list { display: flex; flex-direction: column; gap: 7px; }
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .switch { position: relative; display: inline-block; width: 32px; height: 18px; flex-shrink: 0; }
+    .switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+    .switch-track {
+      position: absolute; inset: 0; border-radius: 999px;
+      background: var(--bg-ctrl); border: 1px solid var(--hud-border);
+      transition: all 0.16s ease;
+    }
+    .switch-track::after {
+      content: ""; position: absolute; top: 2px; left: 2px;
+      width: 12px; height: 12px; border-radius: 999px;
+      background: #f8fafc; transition: transform 0.16s ease;
+    }
+    .switch input:checked + .switch-track { background: var(--primary); border-color: var(--primary); }
+    .switch input:checked + .switch-track::after { transform: translateX(14px); }
+
+    .divider { border-top: 1px solid var(--hud-border); padding-top: 10px; }
+    .muted { color: var(--fg-muted); line-height: 1.4; font-size: 11px; }
+    .file-input { width: 100%; font-size: 11px; color: var(--fg-muted); margin-top: 6px; }
+    .file-input::file-selector-button {
+      margin-right: 6px; padding: 4px 8px; border-radius: 6px;
+      border: 1px solid var(--hud-border); background: var(--bg-ctrl);
+      color: var(--fg); font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+    #status { margin-top: 6px; font-size: 11px; line-height: 1.35; color: var(--primary); }
+
+    /* Right Floating Feature & Provenance Inspector */
+    .inspector-card {
+      position: fixed;
+      top: 72px;
+      right: 10px;
+      z-index: 20;
+      width: 310px;
+      max-height: calc(100vh - 150px);
+      overflow-y: auto;
+      scrollbar-width: thin;
+      padding: 12px 13px;
+      border-radius: 12px;
+      background: var(--hud-bg);
+      border: 1px solid var(--hud-border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: var(--shadow);
+      font-size: 11.5px;
+    }
+    .insp-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 8px;
+      margin-bottom: 8px;
+      border-bottom: 1px solid var(--hud-border);
+    }
+    .insp-title { font-size: 13px; font-weight: 700; line-height: 1.3; margin-bottom: 7px; }
+    .insp-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 4px 0;
+      border-bottom: 1px solid var(--hud-border);
+      font-size: 11px;
+    }
+    .insp-row:last-child { border-bottom: 0; }
+    .insp-k { color: var(--fg-muted); flex-shrink: 0; }
+    .insp-v { text-align: right; word-break: break-word; }
+    .insp-note {
+      margin-top: 8px;
+      padding: 7px 9px;
+      border-radius: 8px;
+      border: 1px solid var(--hud-border);
+      background: var(--bg-ctrl);
+      color: var(--fg-muted);
+      font-size: 11px;
+      line-height: 1.4;
+    }
+
+    /* Bottom Legend & Zoom Dock */
+    .legend-bar {
+      position: fixed;
+      left: 10px;
+      bottom: 10px;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+      max-width: calc(100vw - 170px);
+      padding: 7px 11px;
+      border-radius: 10px;
+      background: var(--hud-bg);
+      border: 1px solid var(--hud-border);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: var(--shadow);
+      font-size: 11px;
+    }
+    .leg-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+    .dot { width: 8px; height: 8px; border-radius: 999px; display: inline-block; }
+    .sq { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+    .ln { width: 12px; height: 2.5px; border-radius: 2px; display: inline-block; }
+
+    .coords-badge {
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: 10px;
+      z-index: 20;
+      padding: 6px 11px;
+      border-radius: 9px;
+      background: var(--hud-bg);
+      border: 1px solid var(--hud-border);
+      backdrop-filter: blur(12px);
+      font-size: 11px;
+      color: var(--primary);
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    .zoom-dock {
+      position: fixed;
+      right: 10px;
+      bottom: 10px;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .dock-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      border: 1px solid var(--hud-border);
+      background: var(--hud-bg);
+      color: var(--fg);
+      font-size: 16px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      backdrop-filter: blur(12px);
+      box-shadow: var(--shadow);
+    }
+    .dock-btn:hover { border-color: var(--primary); background: var(--bg-ctrl-hover); }
+
+    @media (max-width: 980px) {
+      .coords-badge { display: none; }
+      .drawer-left { width: 255px; top: 112px; }
+      .inspector-card { top: auto; bottom: 56px; right: 10px; left: 10px; width: auto; max-height: 38vh; }
+    }
+    @media (max-width: 680px) {
+      .cam-row { justify-content: flex-start; order: 3; width: 100%; }
+      .drawer-left { top: auto; bottom: 54px; left: 10px; right: 10px; width: auto; max-height: 45vh; }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+
+  <!-- Top Floating Command Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 19l6-10 4.5 7 3.5-5 4 8z"/>
+          <circle cx="17" cy="6" r="1.4" fill="currentColor" stroke="none"/>
+        </svg>
+      </div>
+      <div>
+        <h1>BarioConnect — Three.js Digital Twin</h1>
+        <div class="brand-sub">
+          <span class="pill pill-emerald">Three.js r160 • GLTFLoader</span>
+          <span class="pill pill-amber">Illustrative • Consent-Gated</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="cam-row" aria-label="Camera presets">
+      <button id="btnTop" class="ctrl-btn is-active" type="button">Top View (N ↑)</button>
+      <button id="btnValleyTop" class="ctrl-btn" type="button">Central Valley</button>
+      <button id="btnOblique" class="ctrl-btn" type="button">3D Oblique</button>
+      <button id="btnAirport" class="ctrl-btn" type="button">Airport &amp; Hub</button>
+      <button id="btnLonghouse" class="ctrl-btn" type="button">Longhouse</button>
+      <button id="btnPaddy" class="ctrl-btn" type="button">Adan Paddy</button>
+    </div>
+
+    <div class="topbar-right">
+      <select id="nodeJumpSelect" class="ctrl-select" aria-label="Jump to node">
+        <option value="">Jump to Node N01–N18…</option>
+      </select>
+      <button id="btnTheme" class="ctrl-btn" type="button" title="Switch Light / Dark theme">Light</button>
+      <button id="btnCollapseHud" class="ctrl-btn" type="button" title="Toggle HUD panels">Panels</button>
+    </div>
+  </header>
+
+  <!-- Left Glassmorphic Control Drawer -->
+  <aside id="leftDrawer" class="drawer-left">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:6px;border-bottom:1px solid var(--hud-border)">
+      <span class="section-title" style="margin:0">Controls &amp; Layers</span>
+      <button id="btnCloseDrawer" class="ctrl-btn" type="button" aria-label="Close controls drawer" title="Close controls" style="padding:2px 7px;line-height:1.1">×</button>
+    </div>
+    <div>
+      <div class="section-title">Terrain Relief</div>
+      <div class="slider-row">
+        <label for="exag">Vertical Exaggeration</label>
+        <span id="exagVal" class="mono">1.8×</span>
+      </div>
+      <input id="exag" type="range" min="1.0" max="3.5" step="0.1" value="1.8" />
+    </div>
+
+    <div class="divider">
+      <div class="section-title">GIS &amp; Governance Layers</div>
+      <div class="switch-list">
+        <label class="switch-row">
+          <span>OSM Building Footprints</span>
+          <span class="switch"><input id="layerBuildings" type="checkbox" checked /><span class="switch-track"></span></span>
+        </label>
+        <label class="switch-row">
+          <span>Roads, Runway &amp; River</span>
+          <span class="switch"><input id="layerNetwork" type="checkbox" checked /><span class="switch-track"></span></span>
+        </label>
+        <label class="switch-row">
+          <span>Elder-Approved 3D Slots (3)</span>
+          <span class="switch"><input id="layerApproved" type="checkbox" checked /><span class="switch-track"></span></span>
+        </label>
+        <label class="switch-row">
+          <span>Sacred Polygons (Masked, 2)</span>
+          <span class="switch"><input id="layerSacred" type="checkbox" checked /><span class="switch-track"></span></span>
+        </label>
+        <label class="switch-row">
+          <span>18 Nodes &amp; Wireless Links</span>
+          <span class="switch"><input id="layerNodes" type="checkbox" checked /><span class="switch-track"></span></span>
+        </label>
+      </div>
+    </div>
+
+    <div class="divider">
+      <div class="section-title">Drone Photogrammetry (.GLB / .GLTF)</div>
+      <div class="muted">
+        Allowed <strong>only</strong> where <code>consent_status === "elder_approved"</code>. Serve from project root via local HTTP server so <code>../data/</code> imports resolve.
+      </div>
+      <select id="slotSelect" class="ctrl-select" style="width:100%;margin-top:6px"></select>
+      <input id="glbInput" class="file-input" type="file" accept=".glb,.gltf" />
+      <div id="status">Loaded procedural placeholders.</div>
+    </div>
+  </aside>
+
+  <!-- Right Floating Feature & Provenance Inspector -->
+  <aside id="inspectorCard" class="inspector-card">
+    <div class="insp-head">
+      <span class="section-title" style="margin:0">Feature &amp; Provenance Inspector</span>
+      <div style="display:flex;align-items:center;gap:6px">
+        <span id="inspBadge" class="pill">Ready</span>
+        <button id="btnCloseInspector" class="ctrl-btn" type="button" aria-label="Close inspector" title="Close inspector" style="padding:2px 7px;line-height:1.1">×</button>
+      </div>
+    </div>
+    <div id="inspBody" class="muted">
+      Click any <strong>proposed signal tower (N01–N18)</strong>, <strong>Elder-approved landmark</strong>, or <strong>protected sacred polygon</strong> on the 3D terrain to inspect elevation, simulated telemetry, and 5-field provenance metadata.
+    </div>
+  </aside>
+
+  <!-- Bottom Floating Legend -->
+  <div class="legend-bar">
+    <span class="leg-item"><span class="dot" style="background:#10b981"></span>Online</span>
+    <span class="leg-item"><span class="dot" style="background:#f59e0b"></span>Degraded</span>
+    <span class="leg-item"><span class="dot" style="background:#ef4444"></span>Outage</span>
+    <span class="leg-item"><span class="sq" style="background:#10b981;border:1px solid #a7f3d0"></span>Elder-Approved</span>
+    <span class="leg-item"><span class="sq" style="background:rgba(245,158,11,0.55);border:1px solid #fcd34d"></span>Sacred Zone</span>
+    <span class="leg-item"><span class="ln" style="background:#22d3ee"></span>River</span>
+    <span class="leg-item"><span class="ln" style="background:#fde68a"></span>Roads</span>
+  </div>
+
+  <!-- Target WGS-84 Coordinates Badge -->
+  <div id="coordsReadout" class="coords-badge mono">Target: 3.7400° N, 115.4800° E • 1,073 m</div>
+
+  <!-- Bottom-right Zoom & Reset Dock -->
+  <div class="zoom-dock">
+    <button id="btnZoomIn" class="dock-btn" type="button" aria-label="Zoom in" title="Zoom in">+</button>
+    <button id="btnZoomOut" class="dock-btn" type="button" aria-label="Zoom out" title="Zoom out">−</button>
+    <button id="btnReset" class="dock-btn" type="button" aria-label="Reset view" title="Reset North-Up Top View" style="font-size:14px">↺</button>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+    const statusEl = document.getElementById('status');
+    const slotSelect = document.getElementById('slotSelect');
+    const nodeJumpSelect = document.getElementById('nodeJumpSelect');
+    const exagVal = document.getElementById('exagVal');
+    const inspBadge = document.getElementById('inspBadge');
+    const inspBody = document.getElementById('inspBody');
+    const coordsReadout = document.getElementById('coordsReadout');
+    const leftDrawer = document.getElementById('leftDrawer');
+    const inspectorCard = document.getElementById('inspectorCard');
+    const btnTheme = document.getElementById('btnTheme');
+
+    const escHtml = (s) => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+
+    // Collapse floating side panels initially on narrow / IDE preview viewports so terrain fills view
+    if (window.innerWidth < 980) {
+      leftDrawer.classList.add('hidden');
+      inspectorCard.classList.add('hidden');
+    }
+    document.getElementById('btnCloseDrawer').addEventListener('click', () => leftDrawer.classList.add('hidden'));
+    document.getElementById('btnCloseInspector').addEventListener('click', () => inspectorCard.classList.add('hidden'));
+
+    // Load exported local GIS assets from ../data/
+    let dem, buildings, network, gov;
+    try {
+      [dem, buildings, network, gov] = await Promise.all([
+        fetch('../data/bario_dem_grid.json').then(r => { if (!r.ok) throw new Error(`DEM HTTP ${r.status}`); return r.json(); }),
+        fetch('../data/bario_osm_buildings.geojson').then(r => { if (!r.ok) throw new Error(`Buildings HTTP ${r.status}`); return r.json(); }),
+        fetch('../data/bario_osm_network.geojson').then(r => { if (!r.ok) throw new Error(`Network HTTP ${r.status}`); return r.json(); }),
+        fetch('../data/bario_landmarks_and_governance.geojson').then(r => { if (!r.ok) throw new Error(`Governance HTTP ${r.status}`); return r.json(); }),
+      ]);
+    } catch (err) {
+      inspectorCard.classList.remove('hidden');
+      inspBadge.textContent = 'Load Error';
+      inspBadge.className = 'pill pill-red';
+      inspBody.innerHTML = `<div class="insp-title">Could not load local GIS data</div><div class="insp-note">${escHtml(err.message)}. Serve the project root over HTTP (e.g. <code>http://127.0.0.1:8123/threejs_app/index.html</code>) so <code>../data/</code> imports resolve — opening directly via <code>file://</code> is blocked by browser CORS.</div>`;
+      statusEl.style.color = 'var(--red)';
+      statusEl.textContent = 'GIS asset load failed: ' + err.message;
+      throw err;
+    }
+
+    const [LON_MIN, LAT_MIN, LON_MAX, LAT_MAX] = dem.bbox;
+    const LAT_C = (LAT_MIN + LAT_MAX) * 0.5;
+    const M_PER_LAT = 110574.0;
+    const M_PER_LON = 111320.0 * Math.cos(LAT_C * Math.PI / 180.0);
+    const SPAN_X_M = (LON_MAX - LON_MIN) * M_PER_LON;
+    const SPAN_Z_M = (LAT_MAX - LAT_MIN) * M_PER_LAT;
+    const WORLD_W = 1000.0;
+    const WORLD_H = WORLD_W * (SPAN_Z_M / SPAN_X_M);
+    const UNIT_PER_M = WORLD_W / SPAN_X_M;
+    const BASE_ELEV = Math.floor(dem.min_m - 5);
+    let EXAG = 1.8;
+
+    const llToXZ = (lat, lon) => [
+      ((lon - LON_MIN) / (LON_MAX - LON_MIN) - 0.5) * WORLD_W,
+      ((LAT_MAX - lat) / (LAT_MAX - LAT_MIN) - 0.5) * WORLD_H,
+    ];
+    const xzToLL = (x, z) => [
+      LAT_MAX - (z / WORLD_H + 0.5) * (LAT_MAX - LAT_MIN),
+      LON_MIN + (x / WORLD_W + 0.5) * (LON_MAX - LON_MIN),
+    ];
+    const sampleElev = (lat, lon) => {
+      const fx = Math.max(0, Math.min(dem.cols - 1.001, (lon - LON_MIN) / (LON_MAX - LON_MIN) * (dem.cols - 1)));
+      const fy = Math.max(0, Math.min(dem.rows - 1.001, (LAT_MAX - lat) / (LAT_MAX - LAT_MIN) * (dem.rows - 1)));
+      const x0 = Math.floor(fx), y0 = Math.floor(fy), dx = fx - x0, dy = fy - y0;
+      const g = (r, c) => dem.elev_m[r * dem.cols + c];
+      return (g(y0, x0) * (1 - dx) + g(y0, x0 + 1) * dx) * (1 - dy) + (g(y0 + 1, x0) * (1 - dx) + g(y0 + 1, x0 + 1) * dx) * dy;
+    };
+
+    // Scene & Theme Setup
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x070d17);
+    scene.fog = new THREE.FogExp2(0x070d17, 0.00042);
+
+    const isObliqueParam = new URLSearchParams(window.location.search).get('view') === '3d';
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 2, 5000);
+    camera.position.set(...(isObliqueParam ? [-480, 440, 560] : [0, 1280, 22]));
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    document.getElementById('canvas-wrap').appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.target.set(0, 12, 0);
+    controls.update();
+
+    let currentTheme = 'dark';
+    try {
+      const saved = localStorage.getItem('bario_theme');
+      if (saved === 'light' || saved === 'dark') currentTheme = saved;
+    } catch (_) {}
+
+    function applyTheme(t) {
+      currentTheme = t === 'light' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', currentTheme);
+      try { localStorage.setItem('bario_theme', currentTheme); } catch (_) {}
+      const hex = currentTheme === 'light' ? 0xdbeafe : 0x070d17;
+      scene.background.setHex(hex);
+      scene.fog.color.setHex(hex);
+      btnTheme.textContent = currentTheme === 'light' ? 'Dark' : 'Light';
+    }
+    applyTheme(currentTheme);
+    btnTheme.addEventListener('click', () => applyTheme(currentTheme === 'dark' ? 'light' : 'dark'));
+
+    document.getElementById('btnCollapseHud').addEventListener('click', () => {
+      const hidden = leftDrawer.classList.toggle('hidden');
+      inspectorCard.classList.toggle('hidden', hidden);
+    });
+
+    scene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.9));
+    const sun = new THREE.DirectionalLight(0xfff7ed, 1.25);
+    sun.position.set(-450, 580, -250);
+    scene.add(sun);
+
+    // Layer Groups
+    const rootGroup = new THREE.Group();
+    const buildingsGroup = new THREE.Group();
+    const networkGroup = new THREE.Group();
+    const approvedGroup = new THREE.Group();
+    const sacredGroup = new THREE.Group();
+    const nodesGroup = new THREE.Group();
+    rootGroup.add(buildingsGroup, networkGroup, approvedGroup, sacredGroup, nodesGroup);
+    scene.add(rootGroup);
+
+    // Active selection highlight ring
+    const selectRing = new THREE.Mesh(
+      new THREE.RingGeometry(7.5, 10.5, 32),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })
+    );
+    selectRing.rotation.x = -Math.PI / 2;
+    selectRing.visible = false;
+    rootGroup.add(selectRing);
+
+    // 1. Terrain mesh UV-mapped with Sentinel-2 Cloudless 2024
+    const geo = new THREE.PlaneGeometry(WORLD_W, WORLD_H, dem.cols - 1, dem.rows - 1);
+    geo.rotateX(-Math.PI / 2);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      pos.setY(i, (dem.elev_m[i] - BASE_ELEV) * UNIT_PER_M);
+    }
+    geo.computeVertexNormals();
+
+    const s2Tex = new THREE.TextureLoader().load('../data/bario_sentinel2_cloudless.jpg');
+    s2Tex.colorSpace = THREE.SRGBColorSpace;
+    const terrain = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: s2Tex, roughness: 0.94 }));
+    rootGroup.add(terrain);
+
+    // 2. OSM extruded buildings
+    const bMat = new THREE.MeshStandardMaterial({ color: 0xe3c7a2, roughness: 0.8 });
+    for (const f of buildings.features) {
+      const ring = f.geometry.coordinates[0];
+      if (ring.length < 4) continue;
+      const shape = new THREE.Shape();
+      ring.forEach(([lon, lat], idx) => {
+        const [x, z] = llToXZ(lat, lon);
+        if (idx === 0) shape.moveTo(x, -z); else shape.lineTo(x, -z);
+      });
+      const h = Math.max(0.8, (f.properties.height_m || 4.2) * UNIT_PER_M * 2.5);
+      const ext = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false });
+      ext.rotateX(-Math.PI / 2);
+      const m = new THREE.Mesh(ext, bMat);
+      m.position.y = (f.properties.ele_m - BASE_ELEV) * UNIT_PER_M - 0.1;
+      buildingsGroup.add(m);
+    }
+
+    // 3. Roads, Bario Airport runway & Sungai Dappur river
+    for (const f of network.features) {
+      const k = f.properties.kind;
+      const pts = f.geometry.coordinates.map(([lon, lat, ele]) => {
+        const [x, z] = llToXZ(lat, lon);
+        return new THREE.Vector3(x, (ele - BASE_ELEV) * UNIT_PER_M + 0.6, z);
+      });
+      const color = k === 'waterway' ? 0x22d3ee : (k === 'aeroway' ? 0xe2e8f0 : 0xfde68a);
+      networkGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color })));
+    }
+
+    // 4. Governance layers: Approved slots, Sacred polygons, 18 Status-Colored Nodes & Wireless Links
+    const slotAnchors = new Map();
+    const gltfLoader = new GLTFLoader();
+    const pickables = [];
+    const nodeCoordsById = new Map();
+    const STATUS_HEX = {
+      online: 0x10b981,
+      degraded: 0xf59e0b,
+      outage: 0xef4444,
+    };
+
+    const animatedSignalRings = [];
+    const UP_VEC = new THREE.Vector3(0, 1, 0);
+
+    function isObjectVisible(obj) {
+      for (let p = obj; p; p = p.parent) {
+        if (!p.visible) return false;
+      }
+      return true;
+    }
+
+    function buildSignalTower(f, info, st, hex) {
+      const p = f.properties;
+      const isHub = p.id === 'N01' || p.id === 'N02' || p.id === 'N03';
+      const towerH = isHub ? 19 : (st === 'outage' ? 15.5 : 13.5);
+      const baseY = (info.ele - BASE_ELEV) * UNIT_PER_M;
+      const baseR = isHub ? 2.0 : 1.55;
+      const topR = 0.45;
+
+      const towerGroup = new THREE.Group();
+      towerGroup.position.set(info.x, baseY, info.z);
+
+      const steelMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.45, roughness: 0.42 });
+      const collarMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.35, roughness: 0.5 });
+      const plinthMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.78 });
+      const panelMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4, metalness: 0.25 });
+      const beaconMat = new THREE.MeshStandardMaterial({
+        color: hex,
+        emissive: hex,
+        emissiveIntensity: st === 'outage' ? 0.85 : 0.55,
+        roughness: 0.25,
+      });
+
+      // Foundation plinth
+      const plinth = new THREE.Mesh(
+        new THREE.CylinderGeometry(isHub ? 2.6 : 2.0, isHub ? 3.3 : 2.6, isHub ? 1.1 : 1.0, 6),
+        plinthMat
+      );
+      plinth.position.y = isHub ? 0.55 : 0.5;
+      towerGroup.add(plinth);
+
+      // 4 angled lattice steel legs
+      const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+      for (const [cx, cz] of corners) {
+        const start = new THREE.Vector3(cx * baseR, 0.8, cz * baseR);
+        const end = new THREE.Vector3(cx * topR, towerH, cz * topR);
+        const dir = new THREE.Vector3().subVectors(end, start);
+        const legLen = dir.length();
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, legLen, 6), steelMat);
+        leg.position.copy(start).addScaledVector(dir, 0.5);
+        leg.quaternion.setFromUnitVectors(UP_VEC, dir.normalize());
+        towerGroup.add(leg);
+      }
+
+      // 3 horizontal truss collar rings (top platform accented in status color)
+      const tiers = [0.30, 0.60, 0.88];
+      tiers.forEach((t, idx) => {
+        const halfDiag = (baseR + (topR - baseR) * t) * Math.SQRT2 * 1.06;
+        const collar = new THREE.Mesh(
+          new THREE.CylinderGeometry(halfDiag, halfDiag, 0.45, 4),
+          idx === tiers.length - 1 ? beaconMat : collarMat
+        );
+        collar.rotation.y = Math.PI / 4;
+        collar.position.y = 0.8 + (towerH - 0.8) * t;
+        towerGroup.add(collar);
+      });
+
+      // 3 radial sector antenna panels near the top
+      for (let i = 0; i < 3; i++) {
+        const ang = (i * Math.PI * 2) / 3;
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(0.5, 2.3, 1.0), panelMat);
+        const pr = 1.15;
+        panel.position.set(Math.cos(ang) * pr, towerH - 1.1, Math.sin(ang) * pr);
+        panel.rotation.y = -ang;
+        towerGroup.add(panel);
+      }
+
+      // Parabolic satellite dish on satellite hub sites (N01–N03, N14)
+      if (isHub || p.id === 'N14') {
+        const dish = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 0.25, 0.7, 14), panelMat);
+        dish.position.set(1.6, towerH * 0.72, 0.6);
+        dish.rotation.z = -Math.PI * 0.30;
+        dish.rotation.x = Math.PI * 0.14;
+        towerGroup.add(dish);
+      }
+
+      // Top tapered antenna spire
+      const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.22, 3.6, 6), steelMat);
+      spire.position.y = towerH + 1.8;
+      towerGroup.add(spire);
+
+      // Glowing status beacon sphere
+      const beacon = new THREE.Mesh(
+        new THREE.SphereGeometry(st === 'outage' ? 1.65 : 1.35, 16, 16),
+        beaconMat
+      );
+      beacon.position.y = towerH + 3.8;
+      towerGroup.add(beacon);
+
+      // Concentric signal wave rings (animated in animate())
+      const phaseBase = parseInt(p.id.slice(1), 10) * 0.7;
+      [
+        [2.2, 2.8, 0.72, 0.0],
+        [3.8, 4.4, 0.48, 1.5],
+      ].forEach(([rIn, rOut, baseOpacity, offset]) => {
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: hex,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: baseOpacity,
+          depthWrite: false,
+        });
+        const ring = new THREE.Mesh(new THREE.RingGeometry(rIn, rOut, 24), ringMat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = towerH + 3.5;
+        towerGroup.add(ring);
+        animatedSignalRings.push({
+          mesh: ring,
+          mat: ringMat,
+          baseOpacity,
+          phase: phaseBase + offset,
+          speed: st === 'outage' ? 2.4 : (st === 'degraded' ? 1.5 : 1.0),
+        });
+      });
+
+      // Invisible generous click hitbox spanning the full tower
+      const hitbox = new THREE.Mesh(
+        new THREE.CylinderGeometry(4.2, 4.5, towerH + 6, 8),
+        new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+      );
+      hitbox.position.y = (towerH + 4) * 0.5;
+      hitbox.userData = { feature: f, x: info.x, y: baseY + 1.2, z: info.z };
+      towerGroup.add(hitbox);
+      pickables.push(hitbox);
+
+      nodesGroup.add(towerGroup);
+      return towerH;
+    }
+
+    const nodeFeatures = gov.features.filter(f => f.properties.layer === 'proposed_access_node');
+    for (const f of nodeFeatures) {
+      const [lon, lat, ele] = f.geometry.coordinates;
+      const [x, z] = llToXZ(lat, lon);
+      nodeCoordsById.set(f.properties.id, { x, y: (ele - BASE_ELEV) * UNIT_PER_M + 8.0, z, lat, lon, ele, props: f.properties });
+    }
+
+    for (const f of gov.features) {
+      const p = f.properties;
+      if (p.layer === 'approved_photogrammetry') {
+        const [lon, lat, ele] = f.geometry.coordinates;
+        const [x, z] = llToXZ(lat, lon);
+        const anchor = new THREE.Group();
+        anchor.position.set(x, (ele - BASE_ELEV) * UNIT_PER_M, z);
+        const pad = new THREE.Mesh(
+          new THREE.CylinderGeometry(10, 11, 1.4, 24),
+          new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x064e3b })
+        );
+        const marker = new THREE.Mesh(
+          new THREE.BoxGeometry(8, 5, 6),
+          new THREE.MeshStandardMaterial({ color: 0xfef3c7 })
+        );
+        marker.position.y = 3.2;
+        marker.name = 'placeholder';
+        pad.userData = { feature: f, x, y: anchor.position.y + 1.5, z };
+        marker.userData = { feature: f, x, y: anchor.position.y + 1.5, z };
+        anchor.add(pad, marker);
+        approvedGroup.add(anchor);
+        pickables.push(pad, marker);
+        slotAnchors.set(p.id, { anchor, props: p, x, z, ele });
+
+        const opt = document.createElement('option');
+        opt.value = p.id;
+        opt.textContent = `Approved: ${p.short_label}`;
+        slotSelect.appendChild(opt);
+      } else if (p.layer === 'sacred_generalized_polygon') {
+        const ring = f.geometry.coordinates[0];
+        const shape = new THREE.Shape();
+        ring.forEach(([lon, lat], idx) => {
+          const [x, z] = llToXZ(lat, lon);
+          if (idx === 0) shape.moveTo(x, -z); else shape.lineTo(x, -z);
+        });
+        const g = new THREE.ShapeGeometry(shape);
+        g.rotateX(-Math.PI / 2);
+        const avgE = ring.reduce((a, [lon, lat]) => a + sampleElev(lat, lon), 0) / ring.length;
+        const poly = new THREE.Mesh(
+          g,
+          new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.25, side: THREE.DoubleSide })
+        );
+        poly.position.y = (avgE - BASE_ELEV) * UNIT_PER_M + 3.0;
+        poly.userData = { feature: f, x: null, y: null, z: null };
+        sacredGroup.add(poly);
+        pickables.push(poly);
+
+        const blockedOpt = document.createElement('option');
+        blockedOpt.value = p.id;
+        blockedOpt.textContent = `Protected (Blocked): ${p.short_label}`;
+        slotSelect.appendChild(blockedOpt);
+      } else if (p.layer === 'proposed_access_node') {
+        const info = nodeCoordsById.get(p.id);
+        const st = p.mockup_status || 'online';
+        const hex = STATUS_HEX[st] || 0x38bdf8;
+        const baseY = (info.ele - BASE_ELEV) * UNIT_PER_M;
+        const towerH = buildSignalTower(f, info, st, hex);
+
+        // Parent-to-child antenna-to-antenna wireless link line
+        if (p.parent_id && nodeCoordsById.has(p.parent_id)) {
+          const par = nodeCoordsById.get(p.parent_id);
+          const pSt = par.props.mockup_status || 'online';
+          const pIsHub = par.props.id === 'N01' || par.props.id === 'N02' || par.props.id === 'N03';
+          const pTowerH = pIsHub ? 19 : (pSt === 'outage' ? 15.5 : 13.5);
+          const pBaseY = (par.ele - BASE_ELEV) * UNIT_PER_M;
+          const pts = [
+            new THREE.Vector3(par.x, pBaseY + pTowerH - 0.6, par.z),
+            new THREE.Vector3(info.x, baseY + towerH - 0.6, info.z),
+          ];
+          const link = new THREE.Line(
+            new THREE.BufferGeometry().setFromPoints(pts),
+            new THREE.LineBasicMaterial({ color: hex, transparent: true, opacity: 0.85 })
+          );
+          nodesGroup.add(link);
+        }
+
+        // Populate Quick Node Jump select
+        const opt = document.createElement('option');
+        opt.value = p.id;
+        const stTag = st === 'outage' ? 'OUT' : (st === 'degraded' ? 'DEG' : 'OK');
+        opt.textContent = `${p.id} [${stTag}] — ${p.name.replace(/^N\d+\s*[—–-]\s*/, '')}`;
+        nodeJumpSelect.appendChild(opt);
+      }
+    }
+
+    function showFeatureInspector(data) {
+      inspectorCard.classList.remove('hidden');
+      const f = data.feature;
+      const p = f.properties;
+      if (data.x !== null && data.z !== null) {
+        selectRing.position.set(data.x, data.y, data.z);
+        selectRing.visible = true;
+      } else {
+        selectRing.visible = false;
+      }
+
+      if (p.layer === 'proposed_access_node') {
+        const tm = p.telemetry_mockup || {};
+        const pv = p.provenance || {};
+        const st = p.mockup_status || 'online';
+        inspBadge.textContent = `MOCKUP: ${st.toUpperCase()}`;
+        inspBadge.className = 'pill ' + (st === 'outage' ? 'pill-red' : (st === 'degraded' ? 'pill-amber' : 'pill-emerald'));
+        const rttStr = tm.latency_ms === null || tm.latency_ms === undefined ? 'Timeout' : `${tm.latency_ms} ms`;
+        const [lon, lat, ele] = f.geometry.coordinates;
+        inspBody.innerHTML = `
+          <div class="insp-title">${escHtml(p.name)}</div>
+          <div class="insp-row"><span class="insp-k">Role / Parent</span><span class="insp-v mono">${escHtml(p.role)} (${escHtml(p.parent_id || 'Direct Sat')})</span></div>
+          <div class="insp-row"><span class="insp-k">DEM Elev.</span><span class="insp-v mono">${ele.toFixed(1)} m</span></div>
+          <div class="insp-row"><span class="insp-k">DL / UL</span><span class="insp-v mono">${tm.dl_mbps ?? '—'} / ${tm.ul_mbps ?? '—'} Mbps</span></div>
+          <div class="insp-row"><span class="insp-k">RTT / Loss</span><span class="insp-v mono">${rttStr} / ${tm.packet_loss_pct ?? '—'}%</span></div>
+          <div class="insp-row"><span class="insp-k">30d Uptime</span><span class="insp-v mono">${tm.uptime_30d_pct ?? '—'}%</span></div>
+          <div class="insp-row"><span class="insp-k">IoT / Power</span><span class="insp-v">${escHtml(tm.iot_summary || '—')}</span></div>
+          <div class="insp-row"><span class="insp-k">Test Source</span><span class="insp-v">${escHtml(pv.test_source || '—')}</span></div>
+          <div class="insp-row"><span class="insp-k">Timestamp</span><span class="insp-v">${escHtml(pv.timestamp || '—')}</span></div>
+          <div class="insp-row"><span class="insp-k">Location</span><span class="insp-v mono">${escHtml(pv.location || `${lat.toFixed(5)}° N, ${lon.toFixed(5)}° E`)}</span></div>
+          <div class="insp-row"><span class="insp-k">Connection</span><span class="insp-v">${escHtml(pv.connection_type || p.connection_type || '—')}</span></div>
+          <div class="insp-row"><span class="insp-k">Confidence</span><span class="insp-v">${escHtml(pv.confidence || '—')}</span></div>
+          <div class="insp-note">${tm.alert_title ? `<strong>${escHtml(tm.alert_title)}:</strong> ${escHtml(tm.alert_detail)}` : 'ILLUSTRATIVE MOCKUP — NOT A LIVE READING (is_live: false).'}</div>
+        `;
+      } else if (p.layer === 'approved_photogrammetry') {
+        const [lon, lat, ele] = f.geometry.coordinates;
+        inspBadge.textContent = 'Elder-Approved';
+        inspBadge.className = 'pill pill-emerald';
+        inspBody.innerHTML = `
+          <div class="insp-title">${escHtml(p.name)}</div>
+          <div class="insp-row"><span class="insp-k">Coords</span><span class="insp-v mono">${lat.toFixed(5)}° N, ${lon.toFixed(5)}° E</span></div>
+          <div class="insp-row"><span class="insp-k">DEM Elev.</span><span class="insp-v mono">${ele.toFixed(1)} m</span></div>
+          <div class="insp-row"><span class="insp-k">GLB Budget</span><span class="insp-v mono">${escHtml(p.recommended_budget || '—')}</span></div>
+          <div class="insp-note">${escHtml(p.note || '')}</div>
+        `;
+      } else if (p.layer === 'sacred_generalized_polygon') {
+        inspBadge.textContent = 'Protected Polygon';
+        inspBadge.className = 'pill pill-amber';
+        inspBody.innerHTML = `
+          <div class="insp-title">${escHtml(p.name)}</div>
+          <div class="insp-row"><span class="insp-k">Privacy Rule</span><span class="insp-v mono">Exact GPS Suppressed</span></div>
+          <div class="insp-row"><span class="insp-k">Drone Upload</span><span class="insp-v">Blocked by policy</span></div>
+          <div class="insp-note">${escHtml(p.note || '')}</div>
+        `;
+      }
+    }
+
+    // Raycaster Click Selection (ignores drag > 6px)
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let downX = 0, downY = 0;
+    renderer.domElement.addEventListener('pointerdown', (e) => { downX = e.clientX; downY = e.clientY; });
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return;
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(pickables.filter(o => isObjectVisible(o)), false);
+      if (hits.length > 0 && hits[0].object.userData.feature) {
+        showFeatureInspector(hits[0].object.userData);
+      }
+    });
+
+    // Camera Presets
+    const camBtns = ['btnTop', 'btnValleyTop', 'btnOblique', 'btnAirport', 'btnLonghouse', 'btnPaddy'];
+    function setActiveCamBtn(id) {
+      camBtns.forEach(bid => document.getElementById(bid).classList.toggle('is-active', bid === id));
+    }
+    function flyToXZ(x, z, dist, elevOffset = 12, tiltZ = 14) {
+      camera.position.set(x, dist, z + tiltZ);
+      controls.target.set(x, elevOffset, z);
+      controls.update();
+    }
+
+    document.getElementById('btnTop').addEventListener('click', () => {
+      camera.position.set(0, 1280, 22);
+      controls.target.set(0, 12, 0);
+      controls.update();
+      setActiveCamBtn('btnTop');
+    });
+    document.getElementById('btnValleyTop').addEventListener('click', () => {
+      const [vx, vz] = llToXZ(3.7395, 115.4735);
+      flyToXZ(vx, vz, 480, 12, 14);
+      setActiveCamBtn('btnValleyTop');
+    });
+    document.getElementById('btnOblique').addEventListener('click', () => {
+      camera.position.set(-480, 440, 560);
+      controls.target.set(0, 10, 0);
+      controls.update();
+      setActiveCamBtn('btnOblique');
+    });
+    document.getElementById('btnAirport').addEventListener('click', () => {
+      const [ax, az] = llToXZ(3.7362, 115.4742);
+      camera.position.set(ax - 110, 130, az + 170);
+      controls.target.set(ax, 12, az);
+      controls.update();
+      setActiveCamBtn('btnAirport');
+    });
+    document.getElementById('btnLonghouse').addEventListener('click', () => {
+      const slot = slotAnchors.get('slot-longhouse');
+      if (slot) {
+        camera.position.set(slot.x + 115, 105, slot.z + 115);
+        controls.target.set(slot.x, 10, slot.z);
+        controls.update();
+      }
+      setActiveCamBtn('btnLonghouse');
+    });
+    document.getElementById('btnPaddy').addEventListener('click', () => {
+      const slot = slotAnchors.get('slot-paddy');
+      if (slot) {
+        camera.position.set(slot.x - 130, 135, slot.z + 115);
+        controls.target.set(slot.x, 10, slot.z);
+        controls.update();
+      }
+      setActiveCamBtn('btnPaddy');
+    });
+
+    // Quick Node Jump Selector
+    nodeJumpSelect.addEventListener('change', (e) => {
+      const id = e.target.value;
+      if (!id || !nodeCoordsById.has(id)) return;
+      const info = nodeCoordsById.get(id);
+      document.getElementById('layerNodes').checked = true;
+      nodesGroup.visible = true;
+      camera.position.set(info.x, 220, info.z + 120);
+      controls.target.set(info.x, (info.ele - BASE_ELEV) * UNIT_PER_M * EXAG, info.z);
+      controls.update();
+      setActiveCamBtn(null);
+      const feat = nodeFeatures.find(f => f.properties.id === id);
+      if (feat) showFeatureInspector({ feature: feat, x: info.x, y: (info.ele - BASE_ELEV) * UNIT_PER_M + 1.2, z: info.z });
+    });
+
+    // Zoom & Reset Dock
+    document.getElementById('btnZoomIn').addEventListener('click', () => {
+      const dir = new THREE.Vector3().subVectors(camera.position, controls.target).multiplyScalar(0.76);
+      if (dir.length() > 60) { camera.position.copy(controls.target).add(dir); controls.update(); }
+    });
+    document.getElementById('btnZoomOut').addEventListener('click', () => {
+      const dir = new THREE.Vector3().subVectors(camera.position, controls.target).multiplyScalar(1.30);
+      if (dir.length() < 2600) { camera.position.copy(controls.target).add(dir); controls.update(); }
+    });
+    document.getElementById('btnReset').addEventListener('click', () => {
+      camera.position.set(0, 1280, 22);
+      controls.target.set(0, 12, 0);
+      controls.update();
+      setActiveCamBtn('btnTop');
+    });
+
+    // Layer Visibility Toggles
+    const bindLayer = (id, grp) => {
+      document.getElementById(id).addEventListener('change', (e) => { grp.visible = e.target.checked; });
+    };
+    bindLayer('layerBuildings', buildingsGroup);
+    bindLayer('layerNetwork', networkGroup);
+    bindLayer('layerApproved', approvedGroup);
+    bindLayer('layerSacred', sacredGroup);
+    bindLayer('layerNodes', nodesGroup);
+
+    // Vertical Exaggeration
+    rootGroup.scale.y = EXAG;
+    document.getElementById('exag').addEventListener('input', (e) => {
+      EXAG = parseFloat(e.target.value);
+      exagVal.textContent = `${EXAG.toFixed(1)}×`;
+      rootGroup.scale.y = EXAG;
+    });
+
+    // Strict consent gate for loading local drone photogrammetry .glb/.gltf models
+    document.getElementById('glbInput').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const targetId = slotSelect.value;
+      const entry = slotAnchors.get(targetId);
+      if (!entry || entry.props.consent_status !== 'elder_approved') {
+        statusEl.style.color = 'var(--amber)';
+        statusEl.textContent = 'Blocked: Drone photogrammetry .glb uploads require consent_status === "elder_approved".';
+        e.target.value = '';
+        return;
+      }
+      const url = URL.createObjectURL(file);
+      gltfLoader.load(url, (gltf) => {
+        const ph = entry.anchor.getObjectByName('placeholder');
+        if (ph) ph.visible = false;
+        const model = gltf.scene;
+        const box = new THREE.Box3().setFromObject(model);
+        const size = box.getSize(new THREE.Vector3());
+        const scale = 18.0 / Math.max(size.x, size.y, size.z, 0.001);
+        model.scale.setScalar(scale);
+        model.position.y = 1.0;
+        entry.anchor.add(model);
+        URL.revokeObjectURL(url);
+        statusEl.style.color = 'var(--primary)';
+        statusEl.textContent = `Mounted ${file.name} on ${entry.props.short_label}.`;
+      }, undefined, (err) => {
+        URL.revokeObjectURL(url);
+        statusEl.style.color = 'var(--red)';
+        statusEl.textContent = 'GLB load error: ' + err.message;
+      });
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = performance.now() * 0.002;
+      for (let i = 0; i < animatedSignalRings.length; i++) {
+        const item = animatedSignalRings[i];
+        const w = 0.5 + 0.5 * Math.sin(t * item.speed + item.phase);
+        const s = 0.95 + w * 0.33;
+        item.mesh.scale.set(s, s, 1);
+        item.mat.opacity = item.baseOpacity * (0.45 + 0.55 * (1 - w));
+      }
+      controls.update();
+      const [lat, lon] = xzToLL(controls.target.x, controls.target.z);
+      const ele = sampleElev(lat, lon);
+      coordsReadout.textContent = `Target: ${lat.toFixed(4)}° N, ${lon.toFixed(4)}° E • ${Math.round(ele).toLocaleString()} m`;
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
